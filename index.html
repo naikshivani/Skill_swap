@@ -46,10 +46,18 @@
   <section class="cta">
     <h2>Ready to swap your first skill?</h2>
     <p>It takes under a minute to create your profile.</p>
-    <a class="btn dark" href="profile.html">Get started</a>
+    <a class="btn dark" id="startBtn" href="signup.html">Get started</a>
   </section>
 
   <script src="app.js"></script>
-  <script>renderNav('home');</script>
+  <script>
+    renderNav('home');
+    const m = getMe();
+    if (m) {
+      const b = document.getElementById('startBtn');
+      b.href = m.profileDone ? 'search.html' : 'profile.html';
+      b.textContent = m.profileDone ? 'Find a skill' : 'Finish your profile';
+    }
+  </script>
 </body>
 </html>

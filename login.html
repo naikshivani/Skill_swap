@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in | Skill Swap</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="nav"></header>
+  <main class="wrap">
+    <div class="auth">
+      <h1>Welcome back</h1>
+      <p class="muted">Log in to find skills and check your requests.</p>
+      <form id="form" class="card" style="margin-top:1.4rem" novalidate>
+        <label for="email" style="margin-top:0">Email</label>
+        <input id="email" type="email" autocomplete="email">
+
+        <label for="pw">Password</label>
+        <input id="pw" type="password" autocomplete="current-password">
+
+        <p id="err" class="err"></p>
+        <button class="btn" type="submit" style="width:100%">Log in</button>
+      </form>
+      <p class="alt">New here? <a href="signup.html">Create an account</a></p>
+      <p class="alt hint"><a href="#" id="demo" style="font-weight:500">Add demo students</a> for testing (password: demo123)</p>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    if (getMe()) location.replace('profile.html');
+    renderNav('login');
+
+    document.getElementById('form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const err = document.getElementById('err');
+      const email = document.getElementById('email').value.trim().toLowerCase();
+      const pw = document.getElementById('pw').value;
+      if (!email || !pw) { err.textContent = 'Enter your email and password.'; return; }
+
+      const user = getUsers().find(u => u.email === email);
+      if (!user || user.passHash !== await hashPw(email, pw)) { err.textContent = 'Wrong email or password.'; return; }
+
+      setMe(user.id);
+      location.href = user.profileDone ? 'search.html' : 'profile.html';
+    });
+
+    document.getElementById('demo').onclick = async function (e) {
+      e.preventDefault();
+      const n = await seedDemo();
+      toast(n ? n + ' demo students added' : 'Demo students already added');
+    };
+  </script>
+</body>
+</html>

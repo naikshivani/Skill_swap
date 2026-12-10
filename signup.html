@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign up | Skill Swap</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="nav"></header>
+  <main class="wrap">
+    <div class="auth">
+      <h1>Create your account</h1>
+      <p class="muted">Takes a minute. You will set up your profile next.</p>
+      <form id="form" class="card" style="margin-top:1.4rem" novalidate>
+        <label for="name" style="margin-top:0">Full name</label>
+        <input id="name" maxlength="50" autocomplete="name">
+
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="email">
+
+        <label for="pw">Create password</label>
+        <input id="pw" type="password" autocomplete="new-password">
+        <p class="hint">At least 6 characters.</p>
+
+        <label for="pw2">Confirm password</label>
+        <input id="pw2" type="password" autocomplete="new-password">
+
+        <p id="err" class="err"></p>
+        <button class="btn" type="submit" style="width:100%">Create account</button>
+      </form>
+      <p class="alt">Already have an account? <a href="login.html">Log in</a></p>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    if (getMe()) location.replace('profile.html');
+    renderNav('signup');
+
+    document.getElementById('form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const err = document.getElementById('err');
+      const v = id => document.getElementById(id).value;
+      const name = v('name').trim(), email = v('email').trim().toLowerCase(), pw = v('pw'), pw2 = v('pw2');
+
+      if (!name || !email || !pw || !pw2) { err.textContent = 'Please fill in all four fields.'; return; }
+      if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Enter a valid email address.'; return; }
+      if (pw.length < 6) { err.textContent = 'Password must have at least 6 characters.'; return; }
+      if (pw !== pw2) { err.textContent = 'Passwords do not match.'; return; }
+      const users = getUsers();
+      if (users.some(u => u.email === email)) { err.textContent = 'This email already has an account. Please log in.'; return; }
+
+      const user = { id: uid(), name: name, email: email, passHash: await hashPw(email, pw),
+                     bio: '', skills: [], photo: '', profileDone: false };
+      users.push(user);
+      save(K_USERS, users);
+      setMe(user.id);
+      flash('Account created. Now complete your profile.');
+      location.href = 'profile.html';
+    });
+  </script>
+</body>
+</html>

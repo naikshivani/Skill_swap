@@ -10,7 +10,6 @@
   <header id="nav"></header>
   <main class="wrap">
     <h1 style="font-size:2.4rem">Requests and chat</h1>
-    <div id="noMe" class="empty hidden" style="margin-top:1.4rem">Choose your account from the menu at the top, or <a href="profile.html">create a profile</a>.</div>
 
     <div class="split" id="app">
       <aside>
@@ -26,16 +25,13 @@
   <script src="app.js"></script>
   <script>
     renderNav('requests');
-    const me = getMe();
+    const me = requireProfile();
     let openId = null;
 
     const LABEL = { pending: 'Waiting', accepted: 'Accepted', rejected: 'Declined', completed: 'Swapped' };
     const nameOf = id => { const u = getUsers().find(x => x.id === id); return u ? u.name : 'Unknown'; };
 
-    if (!me) {
-      document.getElementById('app').classList.add('hidden');
-      document.getElementById('noMe').classList.remove('hidden');
-    } else {
+    if (me) {
       draw();
       /* storage event fires when ANOTHER tab changes data, so chat updates live */
       window.addEventListener('storage', draw);
@@ -61,8 +57,10 @@
       const box = document.getElementById('msg');
       const text = box.value.trim();
       if (!text) return;
+      box.value = '';   /* clear BEFORE redraw, otherwise draw() restores the old text */
       changeReq(openId, r => { r.messages.push({ from: me.id, text: text, t: Date.now() }); });
-      box.value = '';
+      const nb = document.getElementById('msg');
+      if (nb) nb.focus();
     }
 
     function item(r, incoming) {

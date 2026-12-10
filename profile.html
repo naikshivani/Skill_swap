@@ -8,86 +8,130 @@
 </head>
 <body>
   <header id="nav"></header>
-  <main class="wrap">
-    <h1 style="font-size:2.4rem">Create your profile</h1>
-    <p class="muted">Tell other students what you can teach.</p>
-
-    <div class="two" style="margin-top:1.6rem">
-      <form id="form" class="card" novalidate>
-        <label for="name">Full name</label>
-        <input id="name" required maxlength="50" autocomplete="name">
-
-        <label for="email">College email</label>
-        <input id="email" type="email" required autocomplete="email">
-
-        <label for="branch">Branch and year</label>
-        <input id="branch" placeholder="Computer, 2nd year" required maxlength="50">
-
-        <label for="skills">Skills you can teach</label>
-        <input id="skills" placeholder="Guitar, Python, Canva" required>
-        <p class="hint">Separate skills with commas.</p>
-
-        <label for="bio">About you (optional)</label>
-        <textarea id="bio" maxlength="200"></textarea>
-
-        <div class="row"><button class="btn" type="submit">Save profile</button></div>
-        <p id="err" class="hint" style="color:var(--coral);margin-top:.6rem"></p>
-      </form>
-
-      <div>
-        <h2>My profile</h2>
-        <div id="mine"></div>
-        <div class="row">
-          <a class="btn dark" href="search.html">Find a skill to learn</a>
-          <button class="btn ghost" id="demo" type="button">Add demo students</button>
-        </div>
-        <p class="hint" style="margin-top:.8rem">Testing alone? Add demo students, then use the account menu at the top to switch between students.</p>
-      </div>
-    </div>
-  </main>
+  <main class="wrap"><div id="root"></div></main>
 
   <script src="app.js"></script>
   <script>
     renderNav('profile');
+    const first = requireLogin();
+    let editing = null;      /* 'skills' | 'bio' | null (view mode only) */
 
-    function showMine() {
-      const me = getMe();
-      document.getElementById('mine').innerHTML = me
-        ? profileCard(me)
-        : '<div class="empty">No profile yet. Fill in the form and save.</div>';
+    /* ----- first time: empty profile, user fills it ----- */
+    function setupHTML(u) {
+      return `<h1 style="font-size:2.4rem">Set up your profile</h1>
+        <p class="muted">Hi ${esc(u.name)}, add a photo, the skills you can teach and a short bio.</p>
+        <div class="two" style="margin-top:1.6rem">
+          <form id="setup" class="card" novalidate>
+            <div class="photo-row">
+              <div id="prev">${avatarHTML(u, true)}</div>
+              <div><label class="btn ghost sm" for="photo">Add profile photo</label>
+                   <input id="photo" type="file" accept="image/*" hidden>
+                   <p class="hint">Optional. Square photos look best.</p></div>
+            </div>
+            <label for="skills">Skills you can teach</label>
+            <input id="skills" placeholder="Guitar, Python, Canva">
+            <p class="hint">Separate skills with commas.</p>
+            <label for="bio">About you</label>
+            <textarea id="bio" maxlength="200" placeholder="Tell others a little about yourself"></textarea>
+            <p id="err" class="err"></p>
+            <button class="btn" type="submit">Save profile</button>
+          </form>
+          <div><h2>Your rating</h2>${ratingBlock(u)}
+            <p class="hint" style="margin-top:.7rem">Stars given by students you teach will show here.</p></div>
+        </div>`;
     }
-    showMine();
 
-    document.getElementById('form').addEventListener('submit', function (e) {
-      e.preventDefault();
-      const err = document.getElementById('err');
-      const v = id => document.getElementById(id).value.trim();
-      const skills = v('skills').split(',').map(s => s.trim()).filter(Boolean);
-      const users = getUsers();
-
-      if (!v('name') || !v('email') || !v('branch')) { err.textContent = 'Please fill in name, email and branch.'; return; }
-      if (!/^\S+@\S+\.\S+$/.test(v('email'))) { err.textContent = 'Enter a valid email address.'; return; }
-      if (skills.length === 0) { err.textContent = 'Add at least one skill you can teach.'; return; }
-      if (users.some(u => u.email.toLowerCase() === v('email').toLowerCase())) {
-        err.textContent = 'This email already has a profile. Pick it from the account menu at the top.'; return;
+    /* ----- after the profile exists: view + update options ----- */
+    function editorHTML(u) {
+      if (editing === 'skills') {
+        return `<form class="card" onsubmit="saveSkills(event)" style="margin-top:1.2rem">
+          <label for="e_skills" style="margin-top:0">Your skills</label>
+          <input id="e_skills" value="${escA(u.skills.join(', '))}">
+          <p class="hint">Separate skills with commas.</p>
+          <p id="err" class="err"></p>
+          <div class="row"><button class="btn sm" type="submit">Save skills</button>
+          <button class="btn sm ghost" type="button" onclick="edit(null)">Cancel</button></div></form>`;
       }
-      err.textContent = '';
+      if (editing === 'bio') {
+        return `<form class="card" onsubmit="saveBio(event)" style="margin-top:1.2rem">
+          <label for="e_bio" style="margin-top:0">About you</label>
+          <textarea id="e_bio" maxlength="200">${esc(u.bio)}</textarea>
+          <div class="row"><button class="btn sm" type="submit">Save bio</button>
+          <button class="btn sm ghost" type="button" onclick="edit(null)">Cancel</button></div></form>`;
+      }
+      return '';
+    }
+    function viewHTML(u) {
+      return `<div class="card profile-top">
+          ${avatarHTML(u, true)}
+          <div style="flex:1;min-width:220px">
+            <h1 style="font-size:2rem">${esc(u.name)}</h1>
+            <p class="muted">${esc(u.email)}</p>
+            <p style="margin-top:.5rem">${u.bio ? esc(u.bio) : '<span class="muted">No bio yet.</span>'}</p>
+            <div class="chips">${u.skills.map(s => `<span class="chip">${esc(s)}</span>`).join('')}</div>
+          </div>
+        </div>
+        <div style="margin-top:1.2rem">${ratingBlock(u)}</div>
+        <div class="row">
+          <button class="btn sm" onclick="edit('skills')">Update skills</button>
+          <button class="btn sm" onclick="edit('bio')">Update bio</button>
+          <label class="btn sm ghost" for="photo2">Change photo</label>
+          <input id="photo2" type="file" accept="image/*" hidden>
+        </div>
+        ${editorHTML(u)}`;
+    }
 
-      const user = { id: uid(), name: v('name'), email: v('email'), branch: v('branch'), bio: v('bio'), skills: skills };
-      users.push(user);
-      save(K_USERS, users);
-      setMe(user.id);
-      toast('Profile saved');
-      renderNav('profile');
-      showMine();
-      this.reset();
-    });
+    function render() {
+      const u = getMe();
+      if (!u) return;
+      const root = document.getElementById('root');
+      if (!u.profileDone) {
+        root.innerHTML = setupHTML(u);
+        let photo = '';
+        document.getElementById('photo').onchange = async function () {
+          if (!this.files[0]) return;
+          try {
+            photo = await resizeImage(this.files[0]);
+            document.getElementById('prev').innerHTML = avatarHTML({ name: u.name, photo: photo }, true);
+          } catch (e) { toast('Please choose an image file'); }
+        };
+        document.getElementById('setup').onsubmit = function (e) {
+          e.preventDefault();
+          const skills = parseSkills(document.getElementById('skills').value);
+          if (!skills.length) { document.getElementById('err').textContent = 'Add at least one skill you can teach.'; return; }
+          updateUser(u.id, x => { x.skills = skills; x.bio = document.getElementById('bio').value.trim(); x.photo = photo; x.profileDone = true; });
+          toast('Profile saved. You can now find skills.');
+          render();
+        };
+      } else {
+        root.innerHTML = viewHTML(u);
+        document.getElementById('photo2').onchange = async function () {
+          if (!this.files[0]) return;
+          try {
+            const p = await resizeImage(this.files[0]);
+            updateUser(u.id, x => { x.photo = p; });
+            toast('Photo updated');
+            render();
+          } catch (e) { toast('Please choose an image file'); }
+        };
+      }
+    }
+    function edit(what) { editing = what; render(); }
+    function saveSkills(e) {
+      e.preventDefault();
+      const skills = parseSkills(document.getElementById('e_skills').value);
+      if (!skills.length) { document.getElementById('err').textContent = 'Keep at least one skill.'; return; }
+      updateUser(getMe().id, x => { x.skills = skills; });
+      editing = null; toast('Skills updated'); render();
+    }
+    function saveBio(e) {
+      e.preventDefault();
+      const bio = document.getElementById('e_bio').value.trim();
+      updateUser(getMe().id, x => { x.bio = bio; });
+      editing = null; toast('Bio updated'); render();
+    }
 
-    document.getElementById('demo').onclick = function () {
-      const n = seedDemo();
-      toast(n ? n + ' demo students added' : 'Demo students already added');
-      renderNav('profile');
-    };
+    if (first) render();
   </script>
 </body>
 </html>

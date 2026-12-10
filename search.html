@@ -21,22 +21,22 @@
   <script src="app.js"></script>
   <script>
     renderNav('search');
-    const me = getMe();
+    const me = requireProfile();
 
     function run() {
+      if (!me) return;
       const q = document.getElementById('q').value.trim().toLowerCase();
       const hit = s => q && s.toLowerCase().includes(q);
-      const list = getUsers()
-        .filter(u => !me || u.id !== me.id)
-        .filter(u => !q || u.skills.some(hit));
+      const others = getUsers().filter(u => u.id !== me.id && u.profileDone);
+      const list = others.filter(u => !q || u.skills.some(hit));
 
       document.getElementById('count').textContent =
-        getUsers().length ? list.length + (list.length === 1 ? ' student found' : ' students found') : '';
+        others.length ? list.length + (list.length === 1 ? ' student found' : ' students found') : '';
 
       if (!list.length) {
-        document.getElementById('results').innerHTML = getUsers().length
+        document.getElementById('results').innerHTML = others.length
           ? '<div class="empty">Nobody teaches that yet. Try a different word.</div>'
-          : '<div class="empty">No students yet. Create a profile or add demo students on the Profile page.</div>';
+          : '<div class="empty">No other students have joined yet. Ask your friends to sign up.</div>';
         return;
       }
 
@@ -44,12 +44,12 @@
         const r = ratingOf(u.id);
         const ordered = u.skills.slice().sort((a, b) => hit(b) - hit(a));
         return `<article class="card">
-          <h3>${esc(u.name)}</h3>
-          <p class="muted">${esc(u.branch)}</p>
-          <p class="rating"><span class="stars">${stars(r.avg)}</span> ${r.count ? r.avg.toFixed(1) + ' (' + r.total + ' stars total)' : 'No ratings yet'}</p>
+          <div class="photo-row">${avatarHTML(u)}<div><h3>${esc(u.name)}</h3>
+            <p class="rating"><span class="stars">${stars(r.avg)}</span> ${r.count ? r.avg.toFixed(1) + ' (' + r.total + ' stars total)' : 'No ratings yet'}</p></div></div>
+          ${u.bio ? `<p style="margin-top:.7rem">${esc(u.bio)}</p>` : ''}
           <div class="chips">${u.skills.map(s => `<span class="chip ${hit(s) ? 'hit' : ''}">${esc(s)}</span>`).join('')}</div>
           <div class="pick">
-            <select id="sk_${u.id}" aria-label="Skill to learn from ${esc(u.name)}">${ordered.map(s => `<option>${esc(s)}</option>`).join('')}</select>
+            <select id="sk_${u.id}" aria-label="Skill to learn from ${escA(u.name)}">${ordered.map(s => `<option>${esc(s)}</option>`).join('')}</select>
             <button class="btn sm" onclick="sendRequest('${u.id}')">Request</button>
           </div>
         </article>`;
@@ -57,7 +57,6 @@
     }
 
     function sendRequest(toId) {
-      if (!me) { toast('Create your profile first'); setTimeout(() => location.href = 'profile.html', 900); return; }
       const skill = document.getElementById('sk_' + toId).value;
       const reqs = getReqs();
       const dup = reqs.find(r => r.fromId === me.id && r.toId === toId && r.skill === skill && (r.status === 'pending' || r.status === 'accepted'));
