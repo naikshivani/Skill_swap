@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your profile | Skill Swap</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="nav"></header>
+  <main class="wrap">
+    <h1 style="font-size:2.4rem">Create your profile</h1>
+    <p class="muted">Tell other students what you can teach.</p>
+
+    <div class="two" style="margin-top:1.6rem">
+      <form id="form" class="card" novalidate>
+        <label for="name">Full name</label>
+        <input id="name" required maxlength="50" autocomplete="name">
+
+        <label for="email">College email</label>
+        <input id="email" type="email" required autocomplete="email">
+
+        <label for="branch">Branch and year</label>
+        <input id="branch" placeholder="Computer, 2nd year" required maxlength="50">
+
+        <label for="skills">Skills you can teach</label>
+        <input id="skills" placeholder="Guitar, Python, Canva" required>
+        <p class="hint">Separate skills with commas.</p>
+
+        <label for="bio">About you (optional)</label>
+        <textarea id="bio" maxlength="200"></textarea>
+
+        <div class="row"><button class="btn" type="submit">Save profile</button></div>
+        <p id="err" class="hint" style="color:var(--coral);margin-top:.6rem"></p>
+      </form>
+
+      <div>
+        <h2>My profile</h2>
+        <div id="mine"></div>
+        <div class="row">
+          <a class="btn dark" href="search.html">Find a skill to learn</a>
+          <button class="btn ghost" id="demo" type="button">Add demo students</button>
+        </div>
+        <p class="hint" style="margin-top:.8rem">Testing alone? Add demo students, then use the account menu at the top to switch between students.</p>
+      </div>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    renderNav('profile');
+
+    function showMine() {
+      const me = getMe();
+      document.getElementById('mine').innerHTML = me
+        ? profileCard(me)
+        : '<div class="empty">No profile yet. Fill in the form and save.</div>';
+    }
+    showMine();
+
+    document.getElementById('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const err = document.getElementById('err');
+      const v = id => document.getElementById(id).value.trim();
+      const skills = v('skills').split(',').map(s => s.trim()).filter(Boolean);
+      const users = getUsers();
+
+      if (!v('name') || !v('email') || !v('branch')) { err.textContent = 'Please fill in name, email and branch.'; return; }
+      if (!/^\S+@\S+\.\S+$/.test(v('email'))) { err.textContent = 'Enter a valid email address.'; return; }
+      if (skills.length === 0) { err.textContent = 'Add at least one skill you can teach.'; return; }
+      if (users.some(u => u.email.toLowerCase() === v('email').toLowerCase())) {
+        err.textContent = 'This email already has a profile. Pick it from the account menu at the top.'; return;
+      }
+      err.textContent = '';
+
+      const user = { id: uid(), name: v('name'), email: v('email'), branch: v('branch'), bio: v('bio'), skills: skills };
+      users.push(user);
+      save(K_USERS, users);
+      setMe(user.id);
+      toast('Profile saved');
+      renderNav('profile');
+      showMine();
+      this.reset();
+    });
+
+    document.getElementById('demo').onclick = function () {
+      const n = seedDemo();
+      toast(n ? n + ' demo students added' : 'Demo students already added');
+      renderNav('profile');
+    };
+  </script>
+</body>
+</html>
